@@ -179,7 +179,13 @@ export class ModelPropsManager {
 				return props;
 			})
 			.catch((error) => {
+				// a remote OpenAI model is often unknown to the llama.cpp host answering
+				// /props, which is expected; cache the miss as an empty props object so
+				// every derived recomputation does not re-fetch and re-log it
 				console.warn(`Failed to fetch props for model ${modelId}:`, error);
+
+				this.cache.set(modelId, {});
+				this.cacheVersion++;
 
 				return null;
 			})
