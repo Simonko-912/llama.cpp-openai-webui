@@ -318,6 +318,7 @@ export interface ApiChatCompletionRequest {
 		tool_call_id?: string;
 	}>;
 	stream?: boolean;
+	stream_options?: { include_usage?: boolean };
 	model?: string;
 	return_progress?: boolean;
 	sse_ping_interval?: number;
@@ -395,6 +396,11 @@ export interface ApiChatCompletionStreamChunk {
 		predicted_ms?: number;
 		cache_n?: number;
 	};
+	usage?: {
+		prompt_tokens?: number;
+		completion_tokens?: number;
+		total_tokens?: number;
+	};
 	prompt_progress?: ChatMessagePromptProgress;
 }
 
@@ -411,6 +417,18 @@ export interface ApiChatCompletionResponse {
 		};
 		finish_reason?: string | null;
 	}>;
+	timings?: {
+		prompt_n?: number;
+		prompt_ms?: number;
+		predicted_n?: number;
+		predicted_ms?: number;
+		cache_n?: number;
+	};
+	usage?: {
+		prompt_tokens?: number;
+		completion_tokens?: number;
+		total_tokens?: number;
+	};
 }
 
 export interface ApiSlotData {

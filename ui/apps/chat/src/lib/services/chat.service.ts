@@ -676,6 +676,7 @@ export class ChatService {
 								const reasoningContent = choice?.delta?.reasoning_content;
 								const toolCalls = choice?.delta?.tool_calls;
 								const timings = parsed.timings;
+								const usage = parsed.usage;
 								const promptProgress = parsed.prompt_progress;
 								const chunkModel = ChatService.extractModelName(parsed);
 
@@ -696,6 +697,19 @@ export class ChatService {
 								if (timings) {
 									ChatService.notifyTimings(timings, promptProgress, onTimings);
 									lastTimings = timings;
+								}
+
+								// remote OpenAI-compatible servers send no llama timings; their
+								// include_usage chunk carries the same totals for the context gauge
+								if (!timings && usage && (usage.prompt_tokens || usage.completion_tokens)) {
+									const fromUsage: ChatMessageTimings = {
+										cache_n: 0,
+										predicted_n: usage.completion_tokens ?? 0,
+										prompt_n: usage.prompt_tokens ?? 0
+									};
+
+									ChatService.notifyTimings(fromUsage, undefined, onTimings);
+									lastTimings = fromUsage;
 								}
 
 								if (content) {
@@ -1205,6 +1219,9 @@ export class ChatService {
 			return_progress: stream ? true : undefined,
 			sse_ping_interval: stream ? 1 : undefined,
 			stream,
+			// ask OpenAI-compatible servers for a final usage chunk; llama.cpp answers
+			// with its own timings object, usage is the fallback the gauge reads
+			stream_options: stream ? { include_usage: true } : undefined,
 			tools: tools && tools.length > 0 ? tools : undefined
 		};
 
@@ -1593,10 +1610,22 @@ export class ChatService {
 				throw noResponseError;
 			}
 
+			// llama.cpp stamps timings on the body; plain OpenAI-compatible servers
+			// only carry usage, mapped so the context gauge sees this turn too
+			let nonStreamTimings: ChatMessageTimings | undefined = data.timings;
+
+			if (!nonStreamTimings && data.usage?.prompt_tokens != null) {
+				nonStreamTimings = {
+					cache_n: 0,
+					predicted_n: data.usage.completion_tokens ?? 0,
+					prompt_n: data.usage.prompt_tokens
+				};
+			}
+
 			onComplete?.(
 				content,
 				reasoningContent,
-				undefined,
+				nonStreamTimings,
 				serializedToolCalls,
 				data.choices[0]?.finish_reason ?? undefined
 			);
