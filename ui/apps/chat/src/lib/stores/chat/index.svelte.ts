@@ -63,6 +63,17 @@ import {
 } from '#lib/utils/index.ts';
 import { SvelteMap } from 'svelte/reactivity';
 
+// the two give-up notices ChatService emits once a resume of a dropped stream fails;
+// both mean: partial text is complete for now, the server session cannot be replayed
+function isStreamConnectionLoss(error: Error): boolean {
+	const message = error.message || '';
+
+	return (
+		message.startsWith('Stream connection lost') ||
+		message.includes('Stream resume produced no new bytes')
+	);
+}
+
 class ChatStore implements ChatStreamHost, ChatFlowsHost {
 	chatReasoningStates = new SvelteMap<string, boolean>();
 	chatStreamingStates = new SvelteMap<
@@ -1201,6 +1212,21 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 				await this.savePartialResponseIfNeeded(convId);
 				cleanupStreamingState();
 				this.clearPendingMessage(convId);
+
+				// a dropped stream must not throw the answer away: the partial text is
+				// persisted above, so continue that assistant row from where it stopped
+				// instead of the plain dialog that leaves the turn half-finished
+				if (isStreamConnectionLoss(error)) {
+					const partialIdx = conversationsStore.findMessageIndex(currentMessageId);
+					const partialContent =
+						partialIdx >= 0 ? conversationsStore.activeMessages[partialIdx]?.content : '';
+
+					if (partialContent && partialContent.trim()) {
+						void this.continueAssistantMessage(currentMessageId);
+
+						return;
+					}
+				}
 
 				const contextInfo = (
 					error as Error & { contextInfo?: { n_prompt_tokens: number; n_ctx: number } }
