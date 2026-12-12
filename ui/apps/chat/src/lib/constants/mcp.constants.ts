@@ -36,6 +36,9 @@ export const DEFAULT_MCP_CONFIG = {
 	requestTimeoutSeconds: 300 // 5 minutes for long-running tools
 } as const;
 
+/** Grace for the send path to wait on the MCP bootstrap before continuing without MCP tools. */
+export const MCP_INIT_GRACE_MS = 2_500;
+
 export const MCP_SERVER_ID_PREFIX = 'LlamaUI-MCP-Server';
 
 /** Backoff policy for reconnecting to a dropped MCP server. */

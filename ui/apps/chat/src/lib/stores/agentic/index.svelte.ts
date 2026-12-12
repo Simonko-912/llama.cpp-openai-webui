@@ -28,6 +28,7 @@ import {
 	DEFAULT_IMAGE_EXTENSION,
 	IMAGE_MIME_TO_EXTENSION,
 	MCP_ATTACHMENT_NAME_PREFIX,
+	MCP_INIT_GRACE_MS,
 	MIME_TYPE_PREFIXES
 } from '#lib/constants/index.ts';
 import { BuiltInTool, ToolPermissionDecision, ToolSource } from '#lib/enums/index.ts';
@@ -953,10 +954,16 @@ class AgenticStore {
 		);
 
 		if (conversationsStore.preferences.policyEnabledServerIds().length > 0) {
-			const initialized = await mcpStore.ensureInitialized();
+			// Bound the MCP bootstrap wait: slow servers should not hold up the first
+			// API request. ensureInitialized keeps connecting in the background, so
+			// later turns pick up the full MCP tool list.
+			const initialized = await Promise.race([
+				mcpStore.ensureInitialized(),
+				new Promise<false>((resolve) => setTimeout(() => resolve(false), MCP_INIT_GRACE_MS))
+			]);
 
 			if (!initialized) {
-				console.log('[AgenticStore] MCP not initialized');
+				console.log('[AgenticStore] MCP not ready yet, continuing with available tools');
 			}
 		}
 
