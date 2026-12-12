@@ -750,10 +750,36 @@ export class ChatService {
 				if (!conversationId) break;
 
 				if (!madeProgress) {
-					onConnectionState?.(StreamConnectionState.LOST);
-					onError?.(new Error('Stream resume produced no new bytes, giving up'));
+					// a phone OS that suspended the tab can leave the socket dead for a
+					// beat after the app returns; give the resume a few bounded tries
+					// before declaring the stream unrecoverable
+					let quietRetries = 0;
 
-					break;
+					while (!madeProgress && quietRetries < 3) {
+						quietRetries += 1;
+						await new Promise((resolve) => setTimeout(resolve, 200));
+
+						if (abortSignal?.aborted) break;
+
+						ChatService.flushStreamState(conversationId);
+						const probe = await ChatService.resumeStream(
+							conversationId,
+							abortSignal,
+							streamModel
+						).catch(() => null);
+
+						if (probe && probe.status === 200 && probe.body) {
+							// a live session found, fall through to the normal attach below
+							break;
+						}
+					}
+
+					if (!madeProgress && quietRetries >= 3) {
+						onConnectionState?.(StreamConnectionState.LOST);
+						onError?.(new Error('Stream resume produced no new bytes, giving up'));
+
+						break;
+					}
 				}
 
 				onConnectionState?.(StreamConnectionState.RESUMING);
@@ -765,11 +791,26 @@ export class ChatService {
 				// resumeStream reads the offset from localStorage, so persist the
 				// freshest bytesParsed before asking the server to replay from it
 				ChatService.flushStreamState(conversationId);
-				const resumeResp = await ChatService.resumeStream(
+				let resumeResp = await ChatService.resumeStream(
 					conversationId,
 					abortSignal,
 					streamModel
 				).catch(() => null);
+
+				// one retry for a transient failure right after the app was backgrounded
+				if (abortSignal?.aborted) break;
+
+				if (!resumeResp || resumeResp.status !== 200) {
+					await new Promise((resolve) => setTimeout(resolve, 200));
+
+					if (!abortSignal?.aborted) {
+						resumeResp = await ChatService.resumeStream(
+							conversationId,
+							abortSignal,
+							streamModel
+						).catch(() => null);
+					}
+				}
 
 				// an abort landing during the resume request is intentional, not a lost connection
 				if (abortSignal?.aborted) break;
