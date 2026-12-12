@@ -229,7 +229,15 @@ export async function parseFilesToMessageExtras(
 						type: AttachmentType.TEXT
 					});
 				} else {
-					console.warn(`File ${file.name} appears to be binary and will be skipped`);
+					// binary or unknown-type files are attached too, as base64
+					const base64Data = await readFileAsBase64(file.file);
+
+					extras.push({
+						content: base64Data,
+						name: file.name,
+						size: file.size,
+						type: AttachmentType.TEXT
+					});
 				}
 			} catch (error) {
 				console.error(`Failed to read file ${file.name}:`, error);
