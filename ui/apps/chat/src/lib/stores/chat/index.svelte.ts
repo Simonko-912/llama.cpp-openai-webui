@@ -366,8 +366,8 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 		return msg;
 	}
 
-	async continueAssistantMessage(messageId: string): Promise<void> {
-		return this.flows.continueAssistantMessage(messageId);
+	async continueAssistantMessage(messageId: string, preferAppend = false): Promise<void> {
+		return this.flows.continueAssistantMessage(messageId, preferAppend);
 	}
 
 	async createAssistantMessage(parentId?: string): Promise<DatabaseMessage> {
@@ -1226,7 +1226,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 					);
 
 					if (hasPartial) {
-						void this.continueAssistantMessage(currentMessageId);
+						void this.continueAssistantMessage(currentMessageId, true);
 
 						return;
 					}

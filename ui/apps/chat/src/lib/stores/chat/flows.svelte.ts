@@ -14,6 +14,7 @@ import {
 	MessageType,
 	StreamConnectionState
 } from '#lib/enums/index.ts';
+import type { ContinueIntent } from '#lib/types/agentic.js';
 import { ChatService } from '#lib/services/chat.service.ts';
 import { DatabaseService } from '#lib/services/database.service.ts';
 import type { ChatProcessingStore } from '#lib/stores/chat/processing.svelte.ts';
@@ -74,7 +75,7 @@ export interface ChatFlowsHost {
 export class ChatMessageFlows {
 	constructor(private host: ChatFlowsHost) {}
 
-	async continueAssistantMessage(messageId: string): Promise<void> {
+	async continueAssistantMessage(messageId: string, preferAppend = false): Promise<void> {
 		const activeConv = conversationsStore.activeConversation;
 
 		if (!activeConv || this.host.isChatLoadingInternal(activeConv.id)) return;
@@ -88,7 +89,11 @@ export class ChatMessageFlows {
 		// not be resumed mid sequence by continue_final_message, branch instead.
 		// tool_calls already paired with tool results need a fresh next turn,
 		// not a token level continuation of the target assistant.
-		const intent = classifyContinueIntent(conversationsStore.activeMessages, idx);
+		// A loss-recovery continue (preferAppend) already carries the partial
+		// assistant text, so append to it directly instead of branching.
+		const intent: ContinueIntent = preferAppend
+			? { kind: ContinueIntentKind.APPEND_TEXT }
+			: classifyContinueIntent(conversationsStore.activeMessages, idx);
 
 		if (intent.kind === ContinueIntentKind.RERUN_TURN) {
 			return this.regenerateMessageWithBranching(messageId);
