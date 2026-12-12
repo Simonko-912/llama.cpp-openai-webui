@@ -1213,15 +1213,19 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
 				cleanupStreamingState();
 				this.clearPendingMessage(convId);
 
-				// a dropped stream must not throw the answer away: the partial text is
-				// persisted above, so continue that assistant row from where it stopped
-				// instead of the plain dialog that leaves the turn half-finished
+				// a dropped stream must not throw the answer away: whatever was
+				// persisted above (visible text, reasoning, streamed tool-call json) is the
+				// work so far, continue from it instead of the plain dialog that leaves the
+				// turn half-finished
 				if (isStreamConnectionLoss(error)) {
 					const partialIdx = conversationsStore.findMessageIndex(currentMessageId);
-					const partialContent =
-						partialIdx >= 0 ? conversationsStore.activeMessages[partialIdx]?.content : '';
+					const partialMsg = partialIdx >= 0 ? conversationsStore.activeMessages[partialIdx] : undefined;
+					const hasPartial = !!(
+						partialMsg &&
+						(partialMsg.content?.trim() || partialMsg.reasoningContent?.trim() || partialMsg.toolCalls?.trim())
+					);
 
-					if (partialContent && partialContent.trim()) {
+					if (hasPartial) {
 						void this.continueAssistantMessage(currentMessageId);
 
 						return;
