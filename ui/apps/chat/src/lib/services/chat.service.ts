@@ -672,9 +672,9 @@ export class ChatService {
 
 								if (choice?.finish_reason) finishReason = choice.finish_reason;
 
-								const content = choice?.delta?.content;
-								const reasoningContent = choice?.delta?.reasoning_content;
-								const toolCalls = choice?.delta?.tool_calls;
+								const content = choice?.delta?.content ?? choice?.message?.content;
+								const reasoningContent = choice?.delta?.reasoning_content ?? choice?.message?.reasoning_content;
+								const toolCalls = choice?.delta?.tool_calls ?? choice?.message?.tool_calls;
 								const timings = parsed.timings;
 								const usage = parsed.usage;
 								const promptProgress = parsed.prompt_progress;
