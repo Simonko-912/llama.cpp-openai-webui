@@ -816,6 +816,14 @@ export class ChatService {
 				if (abortSignal?.aborted) break;
 
 				if (!resumeResp || resumeResp.status !== 200) {
+					if (aggregatedContent || aggregatedToolCalls.length > 0) {
+						// plain OpenAI-compatible backends close a finished response without
+						// a [DONE] marker and have no resume endpoint; commit the bytes that
+						// arrived instead of stalling on Processing
+						streamFinished = true;
+						break;
+					}
+
 					onConnectionState?.(StreamConnectionState.LOST);
 					onError?.(new Error('Stream connection lost and could not be resumed'));
 
