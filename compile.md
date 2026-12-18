@@ -58,7 +58,7 @@ cmake --build build --config Release --target llama-server
 
 Adjust paths if your CMake build directory is not `build`. If you skip `npm run build`, you keep the **old** UI bundled in the repo’s last checked-in `public/` assets (or an older build), which is why new buttons or settings may be missing.
 
-To build the server **without** embedding the Web UI, configure with `-DLLAMA_BUILD_WEBUI=OFF`. Full pipeline: [tools/server/webui/README.md — Build Pipeline](tools/server/webui/README.md#build-pipeline).
+To build the server **without** embedding the Web UI, configure with `-DLLAMA_BUILD_WEBUI=OFF`. Full pipeline: [ui/README.md — UI layout and build pipeline](ui/README.md).
 
 ## Run (smoke check)
 
